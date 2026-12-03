@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -2409,6 +2409,30 @@ public class ProcessingService : ReactiveObject
 					{
 						status = EncodeResultStatus.Failed;
 						encodeLogger.LogError("Encode failed. HandBrake reported no error but the output file was empty.");
+					}
+				}
+
+				if (status == EncodeResultStatus.Succeeded
+					&& finishedJobViewModel.Job.PassThroughMetadata
+					&& !CommonFileUtilities.IsDirectory(finishedJobViewModel.Job.SourcePath))
+				{
+					try
+					{
+						bool updatedMetadata = IsobmffCommentMetadata.PreserveCommentMetadata(
+							finishedJobViewModel.Job.SourcePath,
+							finishedJobViewModel.Job.InProgressOutputPath,
+							finishedJobViewModel.Job.EncodingProfile?.ContainerName,
+							finalOutputPath);
+						if (updatedMetadata)
+						{
+							directOutputFileInfo.Refresh();
+							outputFileLength = directOutputFileInfo.Length;
+							encodeLogger.Log("Preserved ISOBMFF comment metadata on output file.");
+						}
+					}
+					catch (Exception exception)
+					{
+						encodeLogger.LogError("Could not preserve comment metadata on output file: " + exception);
 					}
 				}
 
