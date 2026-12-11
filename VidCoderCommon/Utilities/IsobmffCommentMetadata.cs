@@ -7,8 +7,8 @@ using System.Text;
 namespace VidCoderCommon.Utilities;
 
 /// <summary>
-/// Reads and preserves iTunes ISOBMFF UTF-8 comment (<c>©cmt</c>) and description (<c>desc</c>) metadata
-/// across MP4/M4V/MOV re-encodes.
+/// Reads and preserves UTF-8 comment (<c>©cmt</c> / Matroska <c>COMMENT</c> / <c>SUMMARY</c>) and
+/// description (<c>desc</c> / Matroska <c>DESCRIPTION</c>) metadata across MP4/M4V/MOV re-encodes.
 /// </summary>
 public static class IsobmffCommentMetadata
 {
@@ -127,12 +127,18 @@ public static class IsobmffCommentMetadata
 	}
 
 	/// <summary>
-	/// Reads <c>©cmt</c> and <c>desc</c> UTF-8 payloads from an ISOBMFF source file's <c>moov/udta/meta/ilst</c>
-	/// (or fallback <c>moov/meta/ilst</c>).
+	/// Reads <c>©cmt</c>/<c>desc</c> (from ISOBMFF sources) or container-level <c>COMMENT</c>/<c>SUMMARY</c>/<c>DESCRIPTION</c>
+	/// (from Matroska/WebM sources) UTF-8 payloads.
 	/// </summary>
 	public static CommentMetadata ReadSourceCommentMetadata(string sourcePath)
 	{
 		using var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+		if (MatroskaCommentMetadata.IsMatroskaStream(stream))
+		{
+			return MatroskaCommentMetadata.ReadCommentMetadata(stream);
+		}
+
+		stream.Seek(0, SeekOrigin.Begin);
 		if (!TryReadMoovBox(stream, out _, out byte[] moovBytes, out int moovHeaderSize))
 		{
 			return null;
